@@ -1,21 +1,33 @@
 # Hyrule Companion ID
 
-Aplikasi pendamping Android berbahasa Indonesia untuk **The Legend of Zelda: Tears of the Kingdom**. Proyek independen dan tidak berafiliasi dengan Nintendo.
+Android companion app for **The Legend of Zelda: Tears of the Kingdom**. Indonesian UI.
 
-## Fitur versi 0.2.0
-- Navigasi Peta, Tracker, Panduan, dan Progres.
-- Peta konsep interaktif dengan lapisan Langit, Permukaan, dan Kedalaman.
-- Titik lokasi pilihan dengan detail lokasi dan pencarian.
-- Tracker 30 target petualangan yang dapat dicentang.
-- Filter kategori dan pencarian target.
-- Penyimpanan progres offline otomatis menggunakan Preferences DataStore.
-- Ringkasan panduan eksplorasi, Shrine, Lightroot, Korok, Bubbulfrog, armor, dan Zonai.
-- Tampilan gelap yang dioptimalkan untuk ponsel.
+## Features in this build
 
-## Batasan
-Peta saat ini adalah ilustrasi skematis, bukan peta navigasi geografis akurat. Lokasi dan tracker masih merupakan subset pilihan, bukan database lengkap game atau persentase penyelesaian resmi. Tidak ada aset proprietary Nintendo.
+- Peta: Sky / Surface / Depths layer selector, plus link to a full online interactive map.
+- Tracker: 30 personal adventure milestones with locally saved checkboxes.
+- Panduan: short Indonesian gameplay tips.
+- Progres: progress for the app's 30 milestones (not the game's official completion percentage).
+- Database: searchable offline reference lists for Shrines, Korok locations, equipment/items, and quests.
 
-## Build APK
-Workflow GitHub Actions berada di `.github/workflows/android.yml`. Buka tab Actions dan jalankan **Build Hyrule Companion ID APK**. Unduh artifact `Hyrule-Companion-ID-debug-apk` setelah job sukses.
+## Included reference data
 
-Persyaratan: JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3, compile SDK 35, minimum Android 8.0 (API 26). APK debug bukan rilis Play Store.
+Files are in `app/src/main/assets/totk/`:
+- `shrines.csv`: 152 Shrine records, with layer, region and coordinates.
+- `korok_seeds.csv`: 900 Korok location records. Some Korok puzzles reward more than one seed; this is not 1,000 separate map markers.
+- `items_reference.csv`: 773 item/equipment reference records (including weapon, bow, shield and armor categories).
+- `quests_reference.csv`: 125 quest records in the referenced community database; this is **not yet the full 253 Adventure Log quests**.
+- `skyview_towers.csv`, `dispensers.csv`, `shop_data.csv`: additional map/shop references.
+- `catalog_reference.sql`: original SQL reference dump used to generate item and quest CSVs.
+
+## Data sources and attribution
+
+- Map CSV data: [alshival/totk-map](https://github.com/alshival/totk-map), released under Creative Commons Attribution 1.0 (CC0 1.0).
+- Item and quest reference data: [paiyge/TOTK-compendium](https://github.com/paiyge/TOTK-compendium), MIT-licensed project; underlying game data remains subject to its original sources.
+- Full interactive map reference: [ZeldaCollection](https://zeldacollection.de/en/walkthroughs/tears-of-the-kingdom/tears-of-the-kingdom-interactive-map/).
+
+This is an independent fan-made companion and is not affiliated with or endorsed by Nintendo. Game names and content belong to their respective owners.
+
+## Build
+
+GitHub Actions builds the debug APK on pushes to `main`. Open the repository's Actions tab and download the `Hyrule-Companion-ID-debug-apk` artifact from a successful run.
