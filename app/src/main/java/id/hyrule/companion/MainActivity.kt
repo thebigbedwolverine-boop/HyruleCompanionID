@@ -111,42 +111,6 @@ private fun HyruleHome(done: Map<Int, Boolean>, toggle: (Int, Boolean) -> Unit) 
         }
     }
 }
-private data class MapPoint(val name:String,val category:String,val layer:String,val x:Float,val y:Float,val detail:String)
-@Composable
-private fun MapPage() {
- val ctx=LocalContext.current
- var layer by remember { mutableStateOf("Permukaan") }; var category by remember { mutableStateOf("Semua") }; var query by remember { mutableStateOf("") }
- var points by remember { mutableStateOf<List<MapPoint>>(emptyList()) }; var selected by remember { mutableStateOf<MapPoint?>(null) }
- LaunchedEffect(Unit) {
-  val all=mutableListOf<MapPoint>()
-  fun load(file:String,parse:(List<String>)->MapPoint?) { ctx.assets.open("totk/$file").bufferedReader().useLines { it.drop(1).forEach { line -> runCatching { parse(csvCells(line)) }.getOrNull()?.let(all::add) } } }
-  load("shrines.csv"){c->if(c.size<13)null else MapPoint(c[0],"Shrine",c[6],c[9].toFloatOrNull()?:0f,c[10].toFloatOrNull()?:0f,"${c[4]} • X ${c[9]} / Y ${c[10]} / Z ${c[11]}")}
-  load("korok_seeds.csv"){c->if(c.size<6)null else {val z=c[4].toFloatOrNull()?:0f;MapPoint("Korok Seed","Korok",if(z>1000)"Langit" else if(z < -100)"Kedalaman" else "Permukaan",c[2].toFloatOrNull()?:0f,c[3].toFloatOrNull()?:0f,"${c[1]} • X ${c[2]} / Y ${c[3]} / Z ${c[4]}")}}
-  load("skyview_towers.csv"){c->if(c.size<4)null else MapPoint(c[0].trim(),"Tower","Permukaan",c[1].trim().toFloatOrNull()?:0f,c[2].trim().toFloatOrNull()?:0f,"X ${c[1]} / Y ${c[2]} / Z ${c[3]}")}
-  load("dispensers.csv"){c->if(c.size<18)null else MapPoint(c[0]+" — "+c[1],"Dispenser",c[2],c[15].toFloatOrNull()?:0f,c[16].toFloatOrNull()?:0f,"X ${c[15]} / Y ${c[16]} / Z ${c[17]}")}
-  load("shop_data.csv"){c->if(c.size<7)null else MapPoint(c[0]+" — "+c[1],"Toko","Permukaan",c[4].toFloatOrNull()?:0f,c[5].toFloatOrNull()?:0f,"${c[2]} • X ${c[4]} / Y ${c[5]} / Z ${c[6]}")}
-  points=all
- }
- val shown=points.filter{it.layer==layer&&(category=="Semua"||it.category==category)&&(it.name.contains(query,true)||it.detail.contains(query,true))}
- Column(Modifier.fillMaxSize().padding(12.dp)){
-  Text("PETA HYRULE OFFLINE",color=gold,fontWeight=FontWeight.Bold); Text("Data lokasi tersimpan di perangkat • tanpa internet",color=forest,fontSize=11.sp)
-  Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Langit","Permukaan","Kedalaman").forEach{FilterChip(selected=layer==it,onClick={layer=it;selected=null},label={Text(it,fontSize=10.sp)})}}
-  Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){listOf("Semua","Shrine","Korok","Tower","Dispenser","Toko").forEach{FilterChip(selected=category==it,onClick={category=it;selected=null},label={Text(it,fontSize=9.sp)})}}
-  OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),label={Text("Cari lokasi")},singleLine=true)
-  Text("${shown.size} lokasi • ${points.size} total titik",color=forest,fontSize=11.sp)
-  Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF243D32),RoundedCornerShape(12.dp)).padding(8.dp)){
-   Canvas(Modifier.fillMaxSize()){
-    val w=size.width;val h=size.height
-    for(i in 0..10){val x=w*i/10f;val y=h*i/10f;drawLine(Color(0x334F8068),Offset(x,0f),Offset(x,h),1f);drawLine(Color(0x334F8068),Offset(0f,y),Offset(w,y),1f)}
-    shown.forEach{p->val x=((p.x+5000f)/10000f).coerceIn(0f,1f)*w;val y=(1f-(p.y+5000f)/10000f).coerceIn(0f,1f)*h;val c=when(p.category){"Shrine"->gold;"Korok"->Color(0xFF9BD36A);"Tower"->Color(0xFF80C9FF);"Dispenser"->Color(0xFFFFA66B);else->Color.White};drawCircle(c,if(selected==p)8f else 4f,Offset(x,y))}
-   }
-   Text("PETA KOORDINAT • ${layer.uppercase()}",color=Color.White,fontSize=10.sp,modifier=Modifier.align(Alignment.TopCenter))
-  }
-  selected?.let{Text(it.name+" • "+it.detail,color=gold,fontSize=11.sp)}
-  LazyColumn(Modifier.weight(0.8f),verticalArrangement=Arrangement.spacedBy(3.dp)){items(shown.take(500)){p->Row(Modifier.fillMaxWidth().background(surfaceDark,RoundedCornerShape(8.dp)).clickable{selected=p}.padding(8.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Place,null,tint=gold);Spacer(Modifier.width(8.dp));Column{Text(p.name,color=Color.White,fontSize=12.sp);Text(p.category+" • "+p.detail,color=Color.LightGray,fontSize=9.sp)}}}}
- }
-}
-
 @Composable
 private fun TrackerPage(done: Map<Int, Boolean>, toggle: (Int, Boolean) -> Unit) {
     var search by remember { mutableStateOf("") }
@@ -206,7 +170,7 @@ private fun ProgressPage(done: Map<Int, Boolean>) {
 
 private data class CatalogRow(val title: String, val detail: String, val questId: Int? = null)
 
-private fun csvCells(line: String): List<String> {
+internal fun csvCells(line: String): List<String> {
     val out = mutableListOf<String>()
     val cell = StringBuilder()
     var quoted = false
