@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
@@ -68,8 +69,8 @@ private fun HyruleHome(done: Map<Int, Boolean>, toggle: (Int, Boolean) -> Unit) 
             containerColor = page,
             bottomBar = {
                 NavigationBar(containerColor = Color(0xFF14221C)) {
-                    val labels = listOf("Peta", "Tracker", "Panduan", "Progres")
-                    val icons = listOf(Icons.Default.Map, Icons.Default.Checklist, Icons.Default.MenuBook, Icons.Default.Insights)
+                    val labels = listOf("Peta", "Tracker", "Panduan", "Progres", "Database")
+                    val icons = listOf(Icons.Default.Map, Icons.Default.Checklist, Icons.Default.MenuBook, Icons.Default.Insights, Icons.Default.Storage)
                     labels.forEachIndexed { i, label ->
                         NavigationBarItem(selected = pageIndex == i, onClick = { pageIndex = i },
                             icon = { Icon(icons[i], contentDescription = label) }, label = { Text(label) })
@@ -87,7 +88,8 @@ private fun HyruleHome(done: Map<Int, Boolean>, toggle: (Int, Boolean) -> Unit) 
                     0 -> MapPage()
                     1 -> TrackerPage(done, toggle)
                     2 -> GuidePage()
-                    else -> ProgressPage(done)
+                    3 -> ProgressPage(done)
+                    else -> CatalogPage()
                 }
             }
         }
@@ -184,5 +186,80 @@ private fun ProgressPage(done: Map<Int, Boolean>) {
         LinearProgressIndicator(progress = { count.toFloat() / total }, modifier = Modifier.fillMaxWidth(), color = forest)
         Text("${count * 100 / total}% target tracker", color = forest, fontWeight = FontWeight.Bold)
         Text("Progres tersimpan otomatis di perangkat. Persentase ini hanya mengukur target aplikasi, bukan completion resmi game.", color = Color.LightGray, fontSize = 12.sp)
+    }
+}
+
+
+private data class CatalogRow(val title: String, val detail: String)
+
+private fun csvCells(line: String): List<String> {
+    val out = mutableListOf<String>()
+    val cell = StringBuilder()
+    var quoted = false
+    var i = 0
+    while (i < line.length) {
+        val ch = line[i]
+        if (ch == '"') {
+            if (quoted && i + 1 < line.length && line[i + 1] == '"') {
+                cell.append('"'); i++
+            } else quoted = !quoted
+        } else if (ch == ',' && !quoted) {
+            out.add(cell.toString()); cell.clear()
+        } else cell.append(ch)
+        i++
+    }
+    out.add(cell.toString())
+    return out
+}
+
+@Composable
+private fun CatalogPage() {
+    val context = LocalContext.current
+    var category by remember { mutableStateOf("Shrine") }
+    var query by remember { mutableStateOf("") }
+    var rows by remember { mutableStateOf<List<CatalogRow>>(emptyList()) }
+    var total by remember { mutableIntStateOf(0) }
+    LaunchedEffect(category) {
+        val file = when (category) {
+            "Korok" -> "korok_seeds.csv"
+            "Perlengkapan" -> "items_reference.csv"
+            "Misi" -> "quests_reference.csv"
+            else -> "shrines.csv"
+        }
+        val parsed = context.assets.open("totk/$file").bufferedReader().useLines { lines ->
+            lines.drop(1).mapNotNull { line ->
+                val c = csvCells(line)
+                when (category) {
+                    "Korok" -> if (c.size >= 6) CatalogRow("Korok Seed", "${c[1]} • X ${c[2]} / Y ${c[3]} / Z ${c[4]}") else null
+                    "Perlengkapan" -> if (c.size >= 4) CatalogRow(c[2], when(c[3]) { "5" -> "Armor"; "1" -> "Busur"; "2" -> "Perisai"; "3" -> "Senjata"; else -> "Item" }) else null
+                    "Misi" -> if (c.size >= 7) CatalogRow(c[1], "Pemberi: ${c[3]} • Lokasi: ${c[2]}") else null
+                    else -> if (c.size >= 13) CatalogRow(c[0], "${c[5]} • ${c[6]} • X ${c[10]} / Y ${c[11]} / Z ${c[12]}") else null
+                }
+            }.toList()
+        }
+        rows = parsed
+        total = parsed.size
+    }
+    val filtered = rows.filter { it.title.contains(query, true) || it.detail.contains(query, true) }
+    Column(Modifier.fillMaxSize().padding(14.dp)) {
+        Text("DATABASE TOTK", color = gold, fontWeight = FontWeight.Bold)
+        Text("Data referensi dengan pencarian lokal", color = Color.LightGray, fontSize = 11.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("Shrine", "Korok", "Perlengkapan", "Misi").forEach { item ->
+                FilterChip(selected = category == item, onClick = { category = item; query = "" }, label = { Text(item, fontSize = 10.sp) })
+            }
+        }
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Cari dalam database") }, singleLine = true)
+        Text("$total data • ${filtered.size} ditampilkan", color = forest, fontSize = 12.sp, modifier = Modifier.padding(vertical = 7.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            items(filtered) { row ->
+                Column(Modifier.fillMaxWidth().background(surfaceDark, RoundedCornerShape(9.dp)).padding(10.dp)) {
+                    Text(row.title, color = gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(row.detail, color = Color.White, fontSize = 11.sp)
+                }
+            }
+        }
     }
 }
