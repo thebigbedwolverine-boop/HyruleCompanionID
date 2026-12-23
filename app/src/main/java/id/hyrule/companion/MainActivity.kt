@@ -194,7 +194,7 @@ private fun ProgressPage(done: Map<Int, Boolean>) {
 }
 
 
-private data class CatalogRow(val title: String, val detail: String)
+private data class CatalogRow(val title: String, val detail: String, val questId: Int? = null)
 
 private fun csvCells(line: String): List<String> {
     val out = mutableListOf<String>()
@@ -219,6 +219,11 @@ private fun csvCells(line: String): List<String> {
 @Composable
 private fun CatalogPage() {
     val context = LocalContext.current
+    val activity = context as MainActivity
+    val scope = rememberCoroutineScope()
+    val completedQuests by activity.store.data.map { prefs ->
+        (0 until 253).filter { prefs[booleanPreferencesKey("quest_$it")] == true }.toSet()
+    }.collectAsState(initial = emptySet())
     var category by remember { mutableStateOf("Shrine") }
     var query by remember { mutableStateOf("") }
     var rows by remember { mutableStateOf<List<CatalogRow>>(emptyList()) }
@@ -227,7 +232,7 @@ private fun CatalogPage() {
         val file = when (category) {
             "Korok" -> "korok_seeds.csv"
             "Perlengkapan" -> "items_reference.csv"
-            "Misi" -> "quests_reference.csv"
+            "Misi" -> "quests_full_253.csv"
             else -> "shrines.csv"
         }
         val parsed = context.assets.open("totk/$file").bufferedReader().useLines { lines ->
@@ -236,7 +241,7 @@ private fun CatalogPage() {
                 when (category) {
                     "Korok" -> if (c.size >= 6) CatalogRow("Titik Korok", "${c[1]} • X ${c[2]} / Y ${c[3]} / Z ${c[4]}") else null
                     "Perlengkapan" -> if (c.size >= 4) CatalogRow(c[2], when(c[3]) { "5" -> "Armor"; "1" -> "Busur"; "2" -> "Perisai"; "3" -> "Senjata"; else -> "Item" }) else null
-                    "Misi" -> if (c.size >= 7) CatalogRow(c[1], "Pemberi: ${c[3]} • Lokasi: ${c[2]}") else null
+                    "Misi" -> if (c.size >= 4) CatalogRow(c[2], c[1] + if (c[3].isNotBlank()) " • " + c[3] else "", c[0].toIntOrNull()) else null
                     else -> if (c.size >= 13) CatalogRow(c[0], "${c[5]} • ${c[6]} • X ${c[10]} / Y ${c[11]} / Z ${c[12]}") else null
                 }
             }.toList()
@@ -256,12 +261,25 @@ private fun CatalogPage() {
         }
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
             label = { Text("Cari dalam database") }, singleLine = true)
-        Text("$total data • ${filtered.size} ditampilkan", color = forest, fontSize = 12.sp, modifier = Modifier.padding(vertical = 7.dp))
+        if (category == "Misi") {
+            Text("${completedQuests.size} / 253 misi selesai", color = forest, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            LinearProgressIndicator(progress = { completedQuests.size / 253f }, modifier = Modifier.fillMaxWidth(), color = forest)
+        }
+        Text(if (category == "Misi") "$total misi • ${filtered.size} ditampilkan" else "$total data • ${filtered.size} ditampilkan", color = forest, fontSize = 12.sp, modifier = Modifier.padding(vertical = 7.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             items(filtered) { row ->
-                Column(Modifier.fillMaxWidth().background(surfaceDark, RoundedCornerShape(9.dp)).padding(10.dp)) {
-                    Text(row.title, color = gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text(row.detail, color = Color.White, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth().background(surfaceDark, RoundedCornerShape(9.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (category == "Misi" && row.questId != null) {
+                        Checkbox(checked = row.questId in completedQuests, onCheckedChange = { checked ->
+                            scope.launch { activity.store.edit { prefs ->
+                                prefs[booleanPreferencesKey("quest_${row.questId}")] = checked
+                            } }
+                        })
+                    }
+                    Column(Modifier.weight(1f).padding(4.dp)) {
+                        Text(row.title, color = gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(row.detail, color = Color.White, fontSize = 11.sp)
+                    }
                 }
             }
         }
