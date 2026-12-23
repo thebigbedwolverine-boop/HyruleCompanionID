@@ -1,6 +1,8 @@
 package id.hyrule.companion
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -106,7 +108,9 @@ private fun MapPage() {
     }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("PETA HYRULE", color = gold, fontWeight = FontWeight.Bold)
-        Text("Pilih lapisan untuk melihat lokasi pilihan.", color = Color.LightGray, fontSize = 12.sp)
+        Text("Pilih lapisan. Database Shrine dan Korok tersedia di tab Database.", color = Color.LightGray, fontSize = 12.sp)
+        val mapContext = LocalContext.current
+        Button(onClick = { mapContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://zeldacollection.de/en/walkthroughs/tears-of-the-kingdom/tears-of-the-kingdom-interactive-map/"))) }, modifier = Modifier.fillMaxWidth()) { Text("Buka peta interaktif lengkap (online)") }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Langit", "Permukaan", "Kedalaman").forEach {
@@ -230,7 +234,7 @@ private fun CatalogPage() {
             lines.drop(1).mapNotNull { line ->
                 val c = csvCells(line)
                 when (category) {
-                    "Korok" -> if (c.size >= 6) CatalogRow("Korok Seed", "${c[1]} • X ${c[2]} / Y ${c[3]} / Z ${c[4]}") else null
+                    "Korok" -> if (c.size >= 6) CatalogRow("Titik Korok", "${c[1]} • X ${c[2]} / Y ${c[3]} / Z ${c[4]}") else null
                     "Perlengkapan" -> if (c.size >= 4) CatalogRow(c[2], when(c[3]) { "5" -> "Armor"; "1" -> "Busur"; "2" -> "Perisai"; "3" -> "Senjata"; else -> "Item" }) else null
                     "Misi" -> if (c.size >= 7) CatalogRow(c[1], "Pemberi: ${c[3]} • Lokasi: ${c[2]}") else null
                     else -> if (c.size >= 13) CatalogRow(c[0], "${c[5]} • ${c[6]} • X ${c[10]} / Y ${c[11]} / Z ${c[12]}") else null
