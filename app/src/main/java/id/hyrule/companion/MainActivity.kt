@@ -1,0 +1,188 @@
+package id.hyrule.companion
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+private val ComponentActivity.store by preferencesDataStore(name = "hyrule_progress")
+private val forest = Color(0xFFB6D5A8)
+private val gold = Color(0xFFE7C77A)
+private val surfaceDark = Color(0xFF1B2B24)
+private val page = Color(0xFF101B17)
+
+private val goals = listOf(
+    "Selesaikan Great Sky Island", "Aktifkan Lookout Landing", "Selesaikan Regional Phenomena: Rito",
+    "Selesaikan Regional Phenomena: Goron", "Selesaikan Regional Phenomena: Zora",
+    "Selesaikan Regional Phenomena: Gerudo", "Dapatkan Master Sword", "Temui Hestu",
+    "Buka akses Great Fairy", "Buka kemampuan Autobuild", "Buka Camera dan Hyrule Compendium",
+    "Selesaikan Researcher in the Depths", "Kumpulkan 10 Korok Seed", "Kumpulkan 50 Korok Seed",
+    "Kumpulkan 100 Korok Seed", "Selesaikan 10 Shrine", "Selesaikan 50 Shrine",
+    "Selesaikan semua 152 Shrine", "Aktifkan 15 Skyview Tower", "Aktifkan 120 Lightroot",
+    "Temukan 11 Geoglyph", "Kumpulkan Bubbul Gem", "Lengkapi satu set armor",
+    "Jelajahi sumur", "Jelajahi gua", "Kumpulkan Sage's Will", "Kumpulkan Schema Stone",
+    "Dapatkan medali monster", "Selesaikan pertarungan terakhir", "Lengkapi Hyrule Compendium"
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val scope = rememberCoroutineScope()
+            val completed by store.data.map { prefs ->
+                goals.indices.associateWith { prefs[booleanPreferencesKey("goal_$it")] ?: false }
+            }.collectAsState(initial = emptyMap())
+            HyruleHome(completed) { index, value ->
+                scope.launch { store.edit { it[booleanPreferencesKey("goal_$index")] = value } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HyruleHome(done: Map<Int, Boolean>, toggle: (Int, Boolean) -> Unit) {
+    var pageIndex by remember { mutableIntStateOf(0) }
+    val count = done.values.count { it }
+    MaterialTheme(colorScheme = darkColorScheme(primary = forest, secondary = gold, background = page, surface = surfaceDark)) {
+        Scaffold(
+            containerColor = page,
+            bottomBar = {
+                NavigationBar(containerColor = Color(0xFF14221C)) {
+                    val labels = listOf("Peta", "Tracker", "Panduan", "Progres")
+                    val icons = listOf(Icons.Default.Map, Icons.Default.Checklist, Icons.Default.MenuBook, Icons.Default.Insights)
+                    labels.forEachIndexed { i, label ->
+                        NavigationBarItem(selected = pageIndex == i, onClick = { pageIndex = i },
+                            icon = { Icon(icons[i], contentDescription = label) }, label = { Text(label) })
+                    }
+                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                Column(Modifier.fillMaxWidth().background(Color(0xFF17251F)).padding(16.dp)) {
+                    Text("HYRULE COMPANION ID", color = gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("Tears of the Kingdom", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("$count / ${goals.size} target selesai", color = forest, fontSize = 12.sp)
+                }
+                when (pageIndex) {
+                    0 -> MapPage()
+                    1 -> TrackerPage(done, toggle)
+                    2 -> GuidePage()
+                    else -> ProgressPage(done)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MapPage() {
+    var layer by remember { mutableStateOf("Permukaan") }
+    val locations = when (layer) {
+        "Langit" -> listOf("Great Sky Island", "Temple of Time", "Soryotanog Shrine")
+        "Kedalaman" -> listOf("Great Abandoned Central Mine", "Kara Kara Mine", "Abandoned Eldin Mine", "Lookout Landing Chasm")
+        else -> listOf("Lookout Landing", "Hyrule Castle", "Rito Village", "Goron City", "Zora's Domain", "Gerudo Town", "Kakariko Village", "Korok Forest")
+    }
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text("PETA HYRULE", color = gold, fontWeight = FontWeight.Bold)
+        Text("Pilih lapisan untuk melihat lokasi pilihan.", color = Color.LightGray, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Langit", "Permukaan", "Kedalaman").forEach {
+                FilterChip(selected = layer == it, onClick = { layer = it }, label = { Text(it) })
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(180.dp).background(Color(0xFF304638), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.Explore, null, tint = gold, modifier = Modifier.size(42.dp))
+                Text(layer.uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Peta konsep — bukan peta navigasi presisi", color = Color.White, fontSize = 10.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(locations) { place ->
+                Row(Modifier.fillMaxWidth().background(surfaceDark, RoundedCornerShape(10.dp)).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Place, null, tint = gold)
+                    Spacer(Modifier.width(10.dp))
+                    Text(place, color = Color.White)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackerPage(done: Map<Int, Boolean>, toggle: (Int, Boolean) -> Unit) {
+    var search by remember { mutableStateOf("") }
+    val filtered = goals.mapIndexed { i, name -> i to name }.filter { it.second.contains(search, true) }
+    Column(Modifier.fillMaxSize().padding(14.dp)) {
+        Text("TRACKER PETUALANGAN", color = gold, fontWeight = FontWeight.Bold)
+        OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Cari target") }, singleLine = true)
+        Text("${done.values.count { it }} / ${goals.size} selesai", color = forest, modifier = Modifier.padding(vertical = 8.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(filtered) { (index, name) ->
+                Row(Modifier.fillMaxWidth().background(surfaceDark, RoundedCornerShape(10.dp)).clickable { toggle(index, done[index] != true) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = done[index] == true, onCheckedChange = { toggle(index, it) })
+                    Text(name, color = Color.White, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuidePage() {
+    val tips = listOf(
+        "Shrine dan Lightroot" to "Ada 152 Shrine dan 120 Lightroot. Banyak Lightroot berada di bawah lokasi Shrine.",
+        "Korok Seed" to "Bawa Korok Seed ke Hestu untuk memperluas kapasitas senjata, busur, dan perisai.",
+        "Gua dan Bubbulfrog" to "Kalahkan Bubbulfrog di dalam gua untuk memperoleh Bubbul Gem dan tukarkan dengan Koltin.",
+        "Armor dan Great Fairy" to "Kumpulkan bahan armor dan buka Great Fairy untuk meningkatkan pertahanan serta efek set.",
+        "Depths" to "Gunakan Brightbloom Seed untuk menerangi Depths. Lightroot menjadi titik perjalanan cepat.",
+        "Sage's Will" to "Kumpulkan empat Sage's Will untuk meningkatkan kekuatan serangan seorang Sage.",
+        "Zonai Devices" to "Gabungkan perangkat Zonai dengan Ultrahand dan tingkatkan Energy Cell untuk perjalanan lebih lama."
+    )
+    LazyColumn(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text("PANDUAN", color = gold, fontWeight = FontWeight.Bold) }
+        items(tips) { (title, body) ->
+            Column(Modifier.fillMaxWidth().background(surfaceDark, RoundedCornerShape(12.dp)).padding(14.dp)) {
+                Text(title, color = gold, fontWeight = FontWeight.Bold)
+                Text(body, color = Color.White, fontSize = 13.sp)
+            }
+        }
+        item { Text("Panduan ringkas buatan sendiri, bukan panduan resmi Nintendo.", color = Color.LightGray, fontSize = 10.sp) }
+    }
+}
+
+@Composable
+private fun ProgressPage(done: Map<Int, Boolean>) {
+    val total = goals.size
+    val count = done.values.count { it }
+    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("PROGRES PETUALANGAN", color = gold, fontWeight = FontWeight.Bold)
+        Text("$count dari $total target selesai", color = Color.White, fontSize = 22.sp)
+        LinearProgressIndicator(progress = { count.toFloat() / total }, modifier = Modifier.fillMaxWidth(), color = forest)
+        Text("${count * 100 / total}% target tracker", color = forest, fontWeight = FontWeight.Bold)
+        Text("Progres tersimpan otomatis di perangkat. Persentase ini hanya mengukur target aplikasi, bukan completion resmi game.", color = Color.LightGray, fontSize = 12.sp)
+    }
+}
