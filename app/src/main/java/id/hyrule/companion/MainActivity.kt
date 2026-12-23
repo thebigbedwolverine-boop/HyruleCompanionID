@@ -67,39 +67,50 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun HyruleHome(done: Map<Int, Boolean>, toggle: (Int, Boolean) -> Unit) {
     var pageIndex by remember { mutableIntStateOf(0) }
-    val count = done.values.count { it }
+    var menuOpen by remember { mutableStateOf(false) }
+    val labels = listOf("Peta", "Checklist", "Database", "Statistik", "Panduan")
+    val icons = listOf(Icons.Default.Map, Icons.Default.Checklist, Icons.Default.Storage, Icons.Default.Insights, Icons.Default.MenuBook)
+    val titles = listOf("Peta Hyrule", "Checklist", "Database TOTK", "Statistik", "Panduan")
     MaterialTheme(colorScheme = darkColorScheme(primary = forest, secondary = gold, background = page, surface = surfaceDark)) {
         Scaffold(
             containerColor = page,
+            topBar = {
+                Row(Modifier.fillMaxWidth().height(58.dp).background(Color(0xFF14221C)).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            labels.forEachIndexed { i, label ->
+                                DropdownMenuItem(text = { Text(label) }, leadingIcon = { Icon(icons[i], contentDescription = null) }, onClick = { pageIndex = i; menuOpen = false })
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(titles[pageIndex], color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("HYRULE COMPANION ID  •  TOTK", color = gold, fontSize = 9.sp, letterSpacing = 1.sp)
+                    }
+                    IconButton(onClick = { pageIndex = 2 }) { Icon(Icons.Default.Search, contentDescription = "Cari database", tint = Color.White) }
+                }
+            },
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF14221C)) {
-                    val labels = listOf("Peta", "Tracker", "Panduan", "Progres", "Database")
-                    val icons = listOf(Icons.Default.Map, Icons.Default.Checklist, Icons.Default.MenuBook, Icons.Default.Insights, Icons.Default.Storage)
+                NavigationBar(containerColor = Color(0xFF14221C), tonalElevation = 0.dp) {
                     labels.forEachIndexed { i, label ->
-                        NavigationBarItem(selected = pageIndex == i, onClick = { pageIndex = i },
-                            icon = { Icon(icons[i], contentDescription = label) }, label = { Text(label) })
+                        NavigationBarItem(selected = pageIndex == i, onClick = { pageIndex = i }, icon = { Icon(icons[i], contentDescription = label) }, label = { Text(label, fontSize = 10.sp) }, alwaysShowLabel = true)
                     }
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                Column(Modifier.fillMaxWidth().background(Color(0xFF17251F)).padding(16.dp)) {
-                    Text("HYRULE COMPANION ID", color = gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Text("Tears of the Kingdom", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("$count / ${goals.size} target selesai", color = forest, fontSize = 12.sp)
-                }
+            Box(Modifier.fillMaxSize().padding(padding)) {
                 when (pageIndex) {
                     0 -> MapPage()
                     1 -> TrackerPage(done, toggle)
-                    2 -> GuidePage()
+                    2 -> CatalogPage()
                     3 -> ProgressPage(done)
-                    else -> CatalogPage()
+                    else -> GuidePage()
                 }
             }
         }
     }
 }
-
 private data class MapPoint(val name:String,val category:String,val layer:String,val x:Float,val y:Float,val detail:String)
 @Composable
 private fun MapPage() {
