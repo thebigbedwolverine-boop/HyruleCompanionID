@@ -29,6 +29,13 @@ jobs:
               1
           )
           p.write_text(s)
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          manifest.write_text(manifest.read_text().replace("Hyrule Atlas", "Tears Companion"))
+          main = Path("app/src/main/java/com/example/tearscompanion/MainActivity.kt")
+          main.write_text(main.read_text().replace("HYRULE ATLAS", "TEARS COMPANION"))
+          readme = Path("README.md")
+          if readme.exists():
+              readme.write_text(readme.read_text().replace("Hyrule Atlas", "Tears Companion"))
           PY
       - name: Set up Java 17
         uses: actions/setup-java@v4
